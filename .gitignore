@@ -1,0 +1,18 @@
+# Rust build output (regenerate with `cargo build --release`)
+/target/
+
+# Release staging (regenerate with .\scripts\publish-release.ps1)
+/dist/
+
+# Test recordings — never commit binaries
+*.mp4
+
+# Editor / OS junk
+.vs/
+.idea/
+*.orig
+*.bak
+Thumbs.db
+Desktop.ini
+
+# NOTE: Cargo.lock IS committed on purpose (binary crate — reproducible builds).

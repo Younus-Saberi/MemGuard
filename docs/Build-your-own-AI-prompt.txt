@@ -1,0 +1,44 @@
+PROMPT: build your own MemGuard with your AI assistant
+=======================================================
+Copy everything below the line into your AI assistant (Claude Code, Copilot, etc.).
+----------------------------------------------------------------------------------
+
+Build "MemGuard": a lightweight Windows 10/11 system-tray app that helps manage RAM, similar in spirit to how macOS manages memory (memory-pressure gauge, compressing/trimming, App Nap).
+
+LANGUAGE AND PACKAGING
+- Preferred: a small C# (.NET Framework 4.x, compiled with the csc.exe that ships with Windows, no installs, no admin) WinForms tray app producing a single .exe, so PowerShell script-signing policies (RemoteSigned/AllSigned) do not apply. Target about 5-15 MB RAM.
+- Acceptable fallback: a single PowerShell 5.1 script using WinForms NotifyIcon. If so, warn me that it is blocked by RemoteSigned/AllSigned policies and that downloaded files carry the internet mark (Zone.Identifier), which the installer must clear with Unblock-File via a plain command BEFORE running the script.
+- No admin rights, no dependencies, per-user install only. Do not change any system or company security policy, and do not try to bypass one.
+
+BEHAVIOUR
+1. Tray icon: draw the current RAM % as text on the icon. Colour shows memory PRESSURE: green = Low, orange = Medium, red = High. Tooltip: "RAM xx% - pressure Low". Refresh every 10 s (first update after 1 s). Dispose old icon handles (DestroyIcon) to avoid leaks.
+2. Pressure gauge (do not use RAM % alone, and do not use "Pages Input/sec": it spikes on ordinary file reads and gives false alarms):
+   - High: Committed Bytes In Use % >= 95, or (RAM >= 90% and 3-sample average of Memory\Pages Output/sec > 200)
+   - Medium: RAM >= threshold (default 85%), or commit >= 85%, or average Pages Output/sec > 200
+   - Otherwise Low. If a performance counter is unavailable (localized Windows), fall back to RAM % only without crashing.
+3. Default mode is CLICK-ONLY: it changes nothing until the user clicks "Optimize now". A checkbox "Run automatically" (off by default) enables: auto-trim when RAM >= threshold (with a 2-minute cooldown) and automatic Efficiency mode once a minute.
+4. "Optimize now": (a) trim working sets of other processes with EmptyWorkingSet (psapi), never the foreground app, itself, PID <= 4, or any process on the skip list; (b) put big background GUI apps (main window present, working set >= 150 MB, not foreground) into Efficiency mode.
+5. Efficiency mode = what Task Manager's leaf does: SetProcessInformation(ProcessPowerThrottling = 4, PROCESS_POWER_THROTTLING_STATE{Version=1, ControlMask=1, StateMask=1}) plus SetPriorityClass(IDLE). Open the process with PROCESS_SET_INFORMATION (0x0200). To restore: ControlMask=0, StateMask=0, priority NORMAL. In automatic mode only throttle apps that have not been foreground for N minutes (menu: 5/15/30/60, default 15).
+6. IMPORTANT: restoring an app when the user switches back to it must run on every timer tick in EVERY mode (including click-only), not only in automatic mode. Also restore everything on exit and via "Restore all apps to normal".
+7. Skip list (applies to BOTH trimming and Efficiency mode): the foreground app, explorer, dwm, shells/terminals (powershell, pwsh, cmd, conhost, WindowsTerminal), IDEs (Code, devenv, idea64), Teams/ms-teams, Zoom, Spotify, Slack, Webex, VLC, browsers (chrome, msedge, firefox, which manage their own memory), Windows shell hosts (SearchHost, StartMenuExperienceHost, ShellExperienceHost, TextInputHost, LockApp), and MemGuard itself. Make the list easy to edit.
+8. Right-click menu: status line (RAM, pressure, number of Efficiency apps); Optimize now (bold); Restore all apps to normal; Show live console (opens a window that tails the activity log); Show top memory apps (balloon, top 5 by process name, grouped); Show apps in Efficiency mode; Delete temp files older than 7 days (only %TEMP%, only on click); Open activity log; Show notifications (toggle); Run automatically (toggle); sub-options: auto-free, Efficiency mode, RAM threshold (75/80/85/90), idle time; Start with Windows (Startup-folder shortcut); Exit.
+9. Activity log: Documents\MemGuard\memguard.log, timestamped line for every action (start/stop, clicks, trims with before->after RAM %, apps entering/leaving Efficiency mode, a periodic "Check:" status line about once a minute). Self-trim when larger than 512 KB. Every action also raises a balloon notification unless the user turned notifications off. When pressure becomes High, warn once with the top 3 memory apps (re-arm when pressure returns to Low).
+10. All P/Invoke and counter calls must be wrapped in try/catch; protected processes simply fail silently.
+
+INSTALLER (per user, no admin)
+- "Install MemGuard.bat" -> first clears the download mark (Unblock-File on the folder), then runs the installer. Installer refuses to run from inside the zip (tell the user to extract first).
+- Copy the app to Documents\MemGuard; create shortcuts (hidden window, icon from perfmon.exe) in BOTH the local Desktop ($env:USERPROFILE\Desktop) and the Desktop Windows actually shows ([Environment]::GetFolderPath('Desktop'), often OneDrive-redirected; create only one if they are the same), plus the Start menu (Programs). Print each path and whether it exists. Do not call a variable $args in PowerShell (automatic variable).
+- "Uninstall MemGuard.bat": stop running instances, remove the shortcuts (both Desktops, Start menu, Startup) and Documents\MemGuard. Keep the .bat launchers as the only top-level files; put other scripts in a files\ subfolder so users are not confused by two installers.
+- Include a README.txt (what it does, what it does NOT do, install/uninstall, troubleshooting: hidden tray icon under the ^ arrow, "not digitally signed" policy errors, how to Unblock a downloaded zip).
+
+HONESTY REQUIREMENTS
+- Trimming working sets only moves pages to the page file; Windows pulls them back. State clearly in the README that it improves the free-RAM number more than real speed, and that the pressure gauge and top-apps warning are the most useful parts.
+
+TESTING (do this and report results; say what you could NOT verify)
+- Code parses/compiles with no errors; the app stays running for at least 30 s with no crash and low CPU.
+- Pressure returns Low on an idle machine (no false Medium from file reads).
+- Efficiency mode on a test process sets Idle priority, and restore returns Normal.
+- Installer: extract a zip marked as downloaded (Zone.Identifier), run install, confirm shortcuts exist and the installed script is not marked; run uninstall and confirm nothing is left behind.
+- You cannot see the tray icon: tell me exactly what I must check by hand.
+
+Ask me before choosing anything not covered here. Show me your plan first, then build.
