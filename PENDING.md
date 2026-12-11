@@ -66,3 +66,27 @@ Requires `gh` authed (`gh auth login`).
 3. Publish: `.\scripts\publish-release.ps1 -Version 0.1.0` (builds, zips,
    creates release `v0.1.0` with notes from the changelog).
 Done when: release visible on GitHub with the `MemGuard-0.1.0-win64.zip` asset.
+
+## P6 — Windows Search discoverability
+
+Typing "MemGuard" in Start/search must offer the app. Mechanism: the
+per-user Start Menu shortcut (`Programs\MemGuard.lnk`, created by
+`--install`) is what Windows indexes — likely already working, needs
+proof, not code.
+Done when: on a fresh user profile after `--install`, Win key → type
+"MemGuard" → app appears and launches. If missing: fix placement/metadata
+(AppUserModelID, shortcut properties) until indexed. Do NOT attempt
+taskbar pinning (no API for it).
+
+## P7 — Install.exe / Uninstall.exe launchers + complete removal
+
+Replaces the deleted `.bat` launchers with compiled helpers (no console
+flash on double-click). Small GUI-subsystem bins (same crate, `[[bin]]`
+targets or one exe with argv[0] dispatch) sitting next to `MemGuard.exe`:
+`Install.exe` → clears Mark-of-Web (own + siblings) and runs
+`MemGuard.exe --install`; `Uninstall.exe` → runs `--uninstall`.
+"Free to remove entirely": uninstall must leave zero traces — all 4
+shortcuts, install dir, log, `.welcomed` marker — verified by the P1 flow.
+Ship all three exes + `README.md` in the release zip.
+Done when: P1 passes using only the two launcher exes, and a post-uninstall
+sweep finds no MemGuard files/shortcuts anywhere user-writable.
